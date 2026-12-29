@@ -60,7 +60,7 @@ button:disabled{background:#6d7683;box-shadow:0 5px 0 #4b525e;opacity:.85}
 <script>{
 // ---- engine.js
 /* ===== MOTORE DI GIOCO: solo logica, nessun disegno (cosi' si puo' simulare) ===== */
-const RW=5, RANGE=46, SPAWN=74, SPD=13, DSPD=7.5, MAXLV=60, MAXD=30, UPMAX=40;
+const RW=5, RANGE=52, SPAWN=74, SPD=11, DSPD=6.5, MAXLV=60, MAXD=30, UPMAX=40;
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const WEAPONS=[
@@ -68,8 +68,8 @@ const WEAPONS=[
  {n:'Fucili a pompa',m:3,c:'#ff7a4a',sp:2.2},{n:'Mitragliatrici',m:4.2,c:'#ff5a7a',sp:.8},{n:'Laser',m:6,c:'#6af6ff',sp:0}];
 /* w=vita, d=danno, v=velocita', r=raggio, h=altezza */
 const ZT={
- walker:{w:1,d:1,v:2.4,r:.5,h:1.7},runner:{w:.6,d:1,v:6,r:.45,h:1.6},brute:{w:8,d:6,v:1.4,r:.95,h:3},
- bomber:{w:1.6,d:2.5,v:2.8,r:.6,h:1.9},armor:{w:3,d:1.6,v:2,r:.55,h:1.9},spitter:{w:2.2,d:1.4,v:1.2,r:.55,h:1.9}};
+ walker:{w:1,d:1,v:1.1,r:.5,h:1.7},runner:{w:.7,d:1,v:3,r:.45,h:1.6},brute:{w:7,d:5,v:.7,r:.95,h:3},
+ bomber:{w:1.5,d:2.2,v:1.3,r:.6,h:1.9},armor:{w:2,d:1.5,v:1,r:.55,h:1.9},spitter:{w:1.6,d:1.3,v:.7,r:.55,h:1.9}};
 const WORLDS=[
  {n:'Ponte spezzato',z:['walker','walker','walker','runner'],boss:'Il Doganiere'},
  {n:'Città perduta',z:['walker','walker','runner','brute'],boss:'Il Macellaio'},
@@ -85,13 +85,12 @@ const stats=u=>({start:1+u.squad,dmg:1+.1*u.dmg,rate:BASE_RATE*(1+.02*u.rate),ar
 function refUp(L){const k=Math.min(UPMAX,(L-1)*.52);return{squad:k,dmg:k,rate:k,armor:k,raid:k}}
 /* colpi per raffica: ogni colpo vale +1 sulla barriera, quindi crescono piano con la squadra */
 const shots=n=>clamp(Math.round(Math.sqrt(n)),1,6);
-/* Difficolta' massima superabile per ogni livello, misurata da calibra.js con il pilota automatico.
-   Il gioco usa una quota crescente di quel massimo: dal 50% del primo livello a oltre il 100% dell'ultimo (servono i potenziamenti). */
-const LIMITS=[/*L*/1.97,2.59,1.01,0.7,1.34,1.5,2,2.46,2.13,1.24,1.3,0.86,1.97,1.71,1.32,0.89,1.41,1.45,1.88,1.22,2.85,1.26,1.71,1.97,2.24,1.43,2.07,2.46,3.79,0.84,1.76,2.59,5.31,2.24,2.5,1.32,1.79,4.75,1.43,1.63,1.5,1.48,1.5,1.76,2.24,2.67,1.68,1.28,1.88,2.2,2.59,1.55,2.03,1.97,1.65,1.32,1.57,1.85,1.18,0.91/*L*/];
-const LIMITS_D=[/*D*/1.13,1.43,0.71,0.73,1.11,1.39,1.55,1.24,1.09,0.73,3.03,1.07,3.23,1.14,1.68,2.35,1.94,2.89,1.48,1.32,3.98,2.99,1.88,1.24,1.11,2.63,4.75,1.36,1.52,2.8/*D*/];
-const quota=(L,def)=>.5+(def?.44:.58)*Math.pow((L-1)/((def?MAXD:MAXLV)-1),.7)+((L-1)%5)*.014;
-let FORCE=0;const setForce=v=>FORCE=v;
-const diffOf=(L,def)=>FORCE||((def?LIMITS_D:LIMITS)[L-1]||1)*quota(L,def);
+/* Curva di difficolta': k va da 0 (primo livello) a 1 (ultimo), con un piccolo gradino verso ogni boss. */
+const K=typeof process!='undefined'&&process.env.K?JSON.parse(process.env.K):{h:2.6,d:1.2,v:.5,c:22,a:.7,b:.8};
+const prog=(L,def)=>Math.min(1,(L-1)/((def?MAXD:MAXLV)-1));
+const quota=(L,def)=>.5+.5*Math.pow(prog(L,def),.8)+((L-1)%5)*.012;
+/* colpi necessari per uno zombi normale: da 1 a circa 3,5 */
+const diffOf=(L,def)=>1+K.h*(def?.75:1)*Math.pow(prog(L,def),.9)+((L-1)%5)*.05;
 const bossLevel=L=>L%5==0;
 const segCount=(L,def)=>def?Math.min(18,8+Math.floor(L/3)):Math.min(16,6+Math.floor(L/5));
 
@@ -99,7 +98,7 @@ class Game{
  constructor(L,up,o={}){
   this.L=L;this.def=!!o.def;this.endless=!!o.endless;this.spd=this.def?DSPD:SPD;this.EL=this.def?L*2-1:L;this.world=o.world!==undefined?o.world:worldOf(L,this.def);
   this.rnd=rng(o.seed!==undefined?o.seed:L*7919+(this.def?501:13));this.fx=Math.random;
-  this.hard=o.hard||1;this.S=stats(up);this.up=up;
+  this.hard=(o.hard||1)*(1-.08*Math.min(6,o.fails||0)); /* aiuto dopo le sconfitte */this.S=stats(up);this.up=up;
   const r=stats(refUp(this.EL));this.R=r;
   this.ref={n:r.start,w:0};
   this.n=this.S.start;this.peak=this.n;this.lost=0;this.w=0;
@@ -117,7 +116,11 @@ class Game{
   this.rad=.45+.37*Math.sqrt(c)}
  dps(){return this.n*WEAPONS[this.w].m*this.S.dmg*this.S.rate}
  refDps(){return this.ref.n*WEAPONS[this.ref.w].m*this.R.dmg*this.R.rate}
- diff(){return this.hard*(this.endless?.5+this.seg*.02:diffOf(this.L,this.def))}
+ quo(){return this.hard*(this.endless?Math.min(1.4,.5+this.seg*.015):quota(this.L,this.def))}
+ pr(){return this.endless?Math.min(1.5,this.seg*.02):prog(this.L,this.def)*(this.def?.6:1)}
+ diff(){return this.hard*(this.endless?1+this.seg*.04:diffOf(this.L,this.def))}
+ shotPower(){return Math.min(this.refDps()/this.R.rate/shots(this.ref.n),this.dps()/this.S.rate/shots(this.n))}
+ power(){return Math.min(this.refDps(),this.dps()*1.1)}
  /* ---- generazione ---- */
  spawnSeg(){const i=this.seg++;this.z0=i==0?46:SPAWN;
   if(this.def){if(i%2==0){this.mkPanels(i);this.nextAt+=13}else{this.mkWave(1);this.nextAt+=20}if(i==0)this.nextAt=0;return}
@@ -152,7 +155,7 @@ class Game{
   return a[Math.floor(this.rnd()*a.length)]}
  mkWave(f,side){const r=this.rnd,L=this.L;
   if(this.n>this.ref.n)this.ref.n=Math.pow(this.ref.n,.65)*Math.pow(this.n,.35); /* l'orda cresce un po' con la squadra */
-  let cnt=Math.round((12+Math.min(34,this.EL*.65)+(this.endless?Math.min(20,this.seg*.4):0))*(f<1?.5:1)*(.85+r()*.3));
+  let cnt=Math.round((12+Math.min(34,this.EL*.65)+K.c*this.pr()+(this.endless?Math.min(20,this.seg*.4):0))*(f<1?.5:1)*(.85+r()*.3));
   const main=this.pick(),alt=this.pick(),form=side?0:Math.floor(r()*4),list=[];
   let sw=0,sd=0;
   const sx=side?-this.lastSide*2.5:0,wid=side?1.9:4.2;
@@ -163,21 +166,26 @@ class Game{
    else if(form==2){x=(r()*2-1)*(1+u*3.2);z=u*14}
    else{x=Math.sin(u*9)*3.4+(r()-.5)*1.2;z=u*18}
    const T=ZT[t];list.push({t,x,z:this.z0+z,T});sw+=T.w;sd+=T.d}
-  const hp=this.refDps()*2.6*this.diff()*f*(.9+r()*.2)/sw,dm=this.ref.n*1.05*f/sd;
+  /* mai piu' zombi di quanti la squadra attuale possa abbattere nel tempo che ha */
+  const ammo=this.S.rate*shots(this.n)*RANGE/this.spd*K.a*(1+K.b*this.pr())*(f<1?.6:1)*Math.min(1,this.hard)/Math.min(5,Math.max(1,this.diff()));
+  while(list.length>5&&sw>ammo){const e=list.splice(Math.floor(r()*list.length),1)[0];sw-=e.T.w;sd-=e.T.d}
+  /* la resistenza si misura in COLPI: uno zombi normale ne regge diff() (circa 1 all'inizio, mai piu' di 4).
+     Se la squadra e' piu' debole del previsto l'orda si adegua; se e' piu' forte, gli zombi cadono prima */
+  const hp=this.shotPower()*Math.min(5,this.diff()),dm=Math.min(this.ref.n,this.n)*(.6+K.d*this.pr())*this.hard*f/sd;
   for(const e of list)this.addZ(e.t,e.x,e.z,hp*e.T.w,dm*e.T.d);
   this.ref.n=Math.max(1,this.ref.n*(1-.05*f));
  }
- addZ(t,x,z,hp,d){const T=ZT[t];this.en.push({t,x:clamp(x,-4.5,4.5),z,hp,mx:hp,d,v:T.v*(.85+this.rnd()*.3),r:T.r,h:T.h,f:0,ph:this.rnd()*6,cd:1+this.rnd()*2})}
+ addZ(t,x,z,hp,d){const T=ZT[t];this.en.push({t,x:clamp(x,-4.5,4.5),z,hp,mx:hp,d,v:T.v*(.85+this.rnd()*.3)*(1+K.v*this.pr()),r:T.r,h:T.h,f:0,ph:this.rnd()*6,cd:1+this.rnd()*2})}
  mkCrate(i){const r=this.rnd,L=this.L;const s=r()<.5?-1:1;this.lastSide=s;
   const wmax=Math.min(5,1+Math.floor(L/6)+(this.endless?9:0));let k;
   if(this.ref.w<wmax&&(i<6||r()<.55))k='weapon';else k=r()<.62?'squad':'coins';
   const v=k=='squad'?Math.max(2,Math.round(this.ref.n*.25)):k=='coins'?Math.round(20+L*6):1;
-  const hp=this.refDps()*1.15*(.75+this.diff()*.35);
+  const hp=this.power()*.95*(.75+this.quo()*.5);
   this.crates.push({z:this.z0,x:s*2.5,k,v,hp,mx:hp,f:0,r:1.7});
   if(k=='weapon')this.ref.w=Math.min(5,this.ref.w+1);if(k=='squad')this.ref.n+=v*.8;
  }
  mkBoss(){const w=this.world,big=this.L%10==0;this.bossSpawned=true;
-  const hp=this.refDps()*(big||this.def?15:10.5)*(.62+this.diff()*.55);
+  const hp=this.power()*(big||this.def?13:9)*(.55+this.quo()*.5);
   this.boss={x:0,z:SPAWN,hp,mx:hp,f:0,ph:0,big,cd:3,atk:null,r:2.1,h:big?12:9.5,w,name:big?WORLDS[w].boss:'Bestione',sum:5,age:0};
   this.emit('boss',{name:this.boss.name})}
  /* ---- aggiornamento ---- */
@@ -189,7 +197,7 @@ class Game{
  freeze(){if(this.iceCd>0||this.state!='run')return false;this.iceCd=30;this.ice=3.5;this.emit('ice');return true}
  killZ(e){if(e.dead)return;e.dead=true;this.kills++;this.emit('kill',{x:e.x,z:e.z,t:e.t});
   if(e.t=='bomber'){this.emit('boom',{x:e.x,z:e.z,s:1});for(const q of this.en)if(!q.dead&&q!=e&&Math.hypot(q.x-e.x,q.z-e.z)<3.2)this.hurtZ(q,e.mx*2.2)}}
- hurtZ(e,d){e.hp-=d;e.f=.08;if(e.hp<=0)this.killZ(e)}
+ hurtZ(e,d){e.hp-=d;e.f=.08;if(e.z<60)e.z+=e.t=='brute'?.04:.22; /* ogni colpo lo respinge un poco */if(e.hp<=0)this.killZ(e)}
  update(dt){if(this.state!='run'){this.t+=dt;this.bul=[];this.scroll=0;this.shake=Math.max(0,this.shake-dt);return}
   this.t+=dt;const S=this.S;
   this.raidCd=Math.max(0,this.raidCd-dt);this.iceCd=Math.max(0,this.iceCd-dt);this.ice=Math.max(0,this.ice-dt);
@@ -214,7 +222,7 @@ class Game{
    for(const g of this.gates)if(!g.used&&g.z>=z0-.5&&g.z<=z1){const s=g.s.findIndex(o=>b.x>=o.x0&&b.x<o.x1&&!o.got);if(s<0)continue;const o=g.s[s];g.hit[s]=.1;b.dead=1;
      if(o.op=='+')o.v++;else if(o.op=='x')o.v=Math.min(4,Math.round(o.v*100+1)/100);else if(--o.v<=0){o.got=1;this.w=Math.min(5,this.w+1);this.emit('weapon',{x:(o.x0+o.x1)/2,z:g.z})}}
    if(b.dead)continue;
-   for(const e of this.en){if(e.dead||e.z<z0-.6||e.z>z1+.2||Math.abs(e.x-b.x)>e.r+.16)continue;
+   for(const e of this.en){if(e.dead||e.z<z0-.6||e.z>z1+.2||Math.abs(e.x-b.x)>e.r+.34)continue;
     const h=e.hp;this.hurtZ(e,b.d);b.d-=h;if(b.d<=0){b.dead=1;break}}
    if(b.dead)continue;
    if(boss&&!boss.dead&&boss.z<=z1&&Math.abs(boss.x-b.x)<boss.r){this.hurtBoss(b.d);b.dead=1}}
@@ -267,7 +275,7 @@ if(b.z>24){b.z-=(SPD+3)*dt;b.ph+=dt*4;return}
   else{b.atk.t-=dt;if(b.atk.t<=0){for(const l of b.atk.l){const x=(l-1)*3.33;for(let i=0;i<4;i++)this.emit('boom',{x,z:i*3,s:1.2})}
     this.shake=.5;const pl=this.x<-1.67?0:this.x>1.67?2:1;if(b.atk.l.includes(pl))this.lose(this.n*(b.big?.27:.21)+.5);b.atk=null;b.cd=Math.max(2.1,3.6-this.L*.02)}}
  }
- summon(b){const c=6+Math.min(12,Math.floor(this.EL/5)),hp=this.refDps()*.8*this.diff()/c;for(let i=0;i<c;i++)this.addZ(this.rnd()<.4?'runner':'walker',(this.rnd()*2-1)*4.2,b.z+2+this.rnd()*5,hp,this.ref.n*.22/c);this.emit('roar')}
+ summon(b){const c=6+Math.min(12,Math.floor(this.EL/5)),hp=this.shotPower()*Math.min(5,this.diff());for(let i=0;i<c;i++)this.addZ(this.rnd()<.4?'runner':'walker',(this.rnd()*2-1)*4.2,b.z+2+this.rnd()*5,hp,Math.min(this.ref.n,this.n)*.18*this.hard/c);this.emit('roar')}
  stars(){const f=this.lost/Math.max(1,this.peak);return f<.16?3:f<.42?2:1}
 }
 /* pilota automatico: usato per i test di bilanciamento e per la scena della schermata iniziale */
@@ -285,7 +293,7 @@ function pilot(g,skill=1){let tx=null;const b=g.boss;
   else if(z){let s=0,w=0;for(const e of g.en)if(e.z<z.z+7){const q=e.d/(1+Math.max(0,e.z));s+=e.x*q;w+=q}tx=s/w}
   else tx=b?b.x:0}
  g.tx+=clamp(tx-g.tx,-.3*skill,.3*skill)}
-if(typeof module!='undefined')module.exports={Game,pilot,stats,refUp,upCost,winCoins,diffOf,setForce,quota,LIMITS,LIMITS_D,MAXLV,MAXD,UPMAX};
+if(typeof module!='undefined')module.exports={Game,pilot,stats,refUp,upCost,winCoins,diffOf,quota,MAXLV,MAXD,UPMAX};
 
 // ---- audio.js
 /* ===== SUONI: generati al momento, nessun file ===== */
@@ -521,7 +529,7 @@ function draw(g,dt,hud=true){BY=H*(hud?.80:.64);const w=g.world,T=THEME[w],def=g
  for(const s of g.spit){cx.globalAlpha=.45;cx.fillStyle='#a6ff4a';cx.beginPath();cx.ellipse(px(s.x1,0),py(0),U*1.1,U*.45,0,0,7);cx.fill();cx.globalAlpha=1}
  const ice=g.ice>0;
  for(const e of g.en){if(e.z>78)continue;L.push([e.z,()=>{cx.globalAlpha=e.z>62?clamp((77-e.z)/14,0,1):1;shadow(e.x,e.z,e.r*1.3);const f=Math.floor(e.ph)&3,k=e.t+f,hh=e.h*1.42;let s=spZ(e.t,f);if(ice)s=spI(k,s);else if(e.f>0)s=spW(k,s);spr(s,e.x,e.z,hh);cx.globalAlpha=1;
-   if(e.t=='brute'&&e.hp<e.mx&&e.z<44){const u=U*sc(e.z),X=px(e.x,e.z),Y=py(e.z)-hh*u-5;cx.fillStyle=OUT;cx.fillRect(X-u,Y-1,u*2,6);cx.fillStyle='#ff4a4a';cx.fillRect(X-u+1,Y,(u*2-2)*Math.max(0,e.hp/e.mx),4)}}])}
+   if(e.hp<e.mx&&e.z<48){const u=U*sc(e.z),bw=u*(e.t=='brute'?1:.6),X=px(e.x,e.z),Y=py(e.z)-hh*u-4;cx.fillStyle=OUT;cx.fillRect(X-bw,Y-1,bw*2,5);cx.fillStyle='#ff4a4a';cx.fillRect(X-bw+1,Y,(bw*2-2)*Math.max(0,e.hp/e.mx),3)}}])}
  for(const c of g.crates)L.push([c.z,()=>crate(c,g)]);
  for(const G of g.gates)L.push([G.z,()=>gate(G,g)]);
  if(B)L.push([B.z,()=>{shadow(B.x,B.z,3);const f=Math.floor(B.ph)&3,k='b'+B.w+f;let s=spB(B.w,f);if(ice)s=spI(k,s);else if(B.f>0)s=spW(k,s);spr(s,B.x,B.z,B.h*1.1)}]);
@@ -564,7 +572,7 @@ function crate(c,g){const s=sc(c.z),u=U*s,X=px(c.x,c.z),y=py(c.z),w=3*u,h=2.3*u;
 // ---- main.js
 /* ===== MENU, COMANDI, SALVATAGGI ===== */
 const $=i=>document.getElementById(i),REDUCE=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const KEY='ordazero1';let save={lv:1,stars:[],coins:0,up:{squad:0,dmg:0,rate:0,armor:0,raid:0},snd:true,mus:true,vib:true,hard:false,best:0,dlv:1,dstars:[],own:{},sel:{div:'blu',orda:'classica',scia:'classica',pet:'nessuno'}};
+const KEY='ordazero1';let save={lv:1,stars:[],coins:0,up:{squad:0,dmg:0,rate:0,armor:0,raid:0},snd:true,mus:true,vib:true,hard:false,best:0,fail:{},dlv:1,dstars:[],own:{},sel:{div:'blu',orda:'classica',scia:'classica',pet:'nessuno'}};
 /* nell'app Android i progressi stanno anche nella memoria nativa (window.Memoria) */
 try{const s=JSON.parse((window.Memoria&&Memoria.leggi())||localStorage.getItem(KEY));if(s)save=Object.assign(save,s,{up:Object.assign(save.up,s.up),sel:Object.assign(save.sel,s.sel)})}catch(e){}
 const store=()=>{try{if(window.Memoria)Memoria.scrivi(JSON.stringify(save))}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
@@ -576,7 +584,7 @@ const nextLv=()=>Math.min(MAXLV,save.lv),nextD=()=>Math.min(MAXD,save.dlv);
 function newDemo(){demo=new Game(Math.max(8,nextLv()),{squad:18,dmg:30,rate:20,armor:40,raid:0},{endless:true,world:worldOf(nextLv()),seed:Math.random()*1e9|0});demo.n=16;demo.ref.n=16;parts=[];pops=[]}
 function home(){G=null;paused=false;newDemo();$('play').innerHTML='Avanzata<small>Livello '+nextLv()+' · '+WORLDS[worldOf(nextLv())].n+'</small>';$('bdef').innerHTML='Difesa<small>Livello '+nextD()+' di '+MAXD+'</small>';show('home');store()}
 function start(L,inf,def=false){initAudio();DEF=def;cur=L;endless=inf;paused=false;endT=0;seen={};parts=[];pops=[];acc=0;
- G=new Game(L,save.up,def?{def:true,hard:save.hard?1.3:1}:inf?{endless:true,seed:Date.now()&0xfffffff,hard:save.hard?1.3:1}:{hard:save.hard?1.3:1});
+ G=new Game(L,save.up,def?{def:true,fails:save.fail['d'+L],hard:save.hard?1.3:1}:inf?{endless:true,seed:Date.now()&0xfffffff,hard:save.hard?1.3:1}:{fails:save.fail['a'+L],hard:save.hard?1.3:1});
  warm(G.world,inf||bossLevel(L));$('raid').style.visibility=L>=3||inf||def?'visible':'hidden';$('ice').style.visibility=L>=8||inf||def?'visible':'hidden';
  $('tip').textContent='';tip(def?(L==1?'Tocca dove vuoi sparare: la squadra resta ferma':L==2?'Porta i pannelli rossi sopra lo zero!':'Difesa '+L):inf?'Resisti più che puoi!':L==1?'Trascina il dito per muovere la squadra':L==3?'Nuovo: raid aereo! Tocca il razzo in basso':L==8?'Nuovo: gelo! Ferma tutta l\'orda':L==5?'In fondo ti aspetta il primo boss':(L-1)%10==0?WORLDS[worldOf(L)].n:'Livello '+L);show('hud')}
 function tip(s,t=3){$('tip').textContent=s;tipT=t}
@@ -588,9 +596,9 @@ function onEv(e){const g=G;fx(g,e);
 const top=()=>DEF?MAXD:MAXLV;
 function finish(){const g=G,won=g.state=='won',st=won?g.stars():0;let c;$('es').innerHTML='';
  if(endless){const sec=Math.floor(g.t);c=Math.round((g.seg*14+g.kills*.4)*(1+cur*.05))+g.coins;const rec=sec>save.best;if(rec)save.best=sec;$('et').textContent=rec?'Nuovo record!':'Travolti';$('ep').textContent='Hai resistito '+tm(sec)+' eliminando '+g.kills+' zombi. Record: '+tm(save.best)+'.'}
- else if(won){c=winCoins(DEF?cur*2:cur,st)+g.coins;if(save.hard)c=Math.round(c*1.4);const S=DEF?save.dstars:save.stars,k=DEF?'dlv':'lv';S[cur-1]=Math.max(S[cur-1]||0,st);if(cur>=save[k])save[k]=Math.min(top()+1,cur+1);
+ else if(won){delete save.fail[(DEF?'d':'a')+cur];c=winCoins(DEF?cur*2:cur,st)+g.coins;if(save.hard)c=Math.round(c*1.4);const S=DEF?save.dstars:save.stars,k=DEF?'dlv':'lv';S[cur-1]=Math.max(S[cur-1]||0,st);if(cur>=save[k])save[k]=Math.min(top()+1,cur+1);
   $('et').textContent=cur==top()?(DEF?'Base salva!':'Hai vinto la guerra!'):DEF?'Difesa '+cur+' superata':'Livello '+cur+' superato';$('es').innerHTML=stars(st);$('ep').textContent=Math.ceil(g.n)+' soldati sopravvissuti, '+g.kills+' zombi eliminati.'}
- else{const p=Math.min(99,Math.round(progress(g)*100));c=Math.round(winCoins(DEF?cur*2:cur,0)*.35*(.3+p/100))+g.coins;$('et').textContent='Squadra caduta';$('ep').textContent='Eri al '+p+'% del livello. Le monete restano tue: potenzia la squadra e riprova.'}
+ else{const fk=(DEF?'d':'a')+cur;save.fail[fk]=(save.fail[fk]||0)+1;const p=Math.min(99,Math.round(progress(g)*100));c=Math.round(winCoins(DEF?cur*2:cur,0)*.35*(.3+p/100))+g.coins;$('et').textContent='Squadra caduta';$('ep').textContent='Eri al '+p+'% del livello. Le monete restano tue. Al prossimo tentativo l\'orda sarà un po\' più debole.'}
  save.coins+=c;$('ec').textContent='+'+c.toLocaleString('it-IT');$('e1').textContent=won&&cur<top()?'Prossimo livello':'Rigioca';$('e1').onclick=()=>{sfx('tap');start(won&&cur<top()?cur+1:cur,endless,DEF)};store();show('hud','end')}
 const tm=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const stars=n=>[1,2,3].map(i=>'<i class="'+(i<=n?'y':'')+'"></i>').join('');
@@ -623,7 +631,7 @@ document.querySelectorAll('[data-home]').forEach(b=>tap(b,home));
 tap($('worlds'),e=>{const b=e.target.closest('[data-l]');if(b&&!b.disabled)start(+b.dataset.l,false,mapD)});
 $('ups').addEventListener('click',e=>{const it=e.target.closest('[data-i]');if(it&&!it.disabled){const k=it.dataset.i,o=CAT[tab][0][k];initAudio();if(!owned(tab,k)){if(save.coins<o.p)return;save.coins-=o.p;save.own[tab+'_'+k]=1;sfx('buy')}else sfx('tap');save.sel[tab]=k;LOOK[tab]=k;store();shop();return}
  const b=e.target.closest('[data-u]');if(!b||b.disabled)return;const k=b.dataset.u,c=upCost(save.up[k]);if(save.coins<c)return;save.coins-=c;save.up[k]++;initAudio();sfx('buy');buzz(15);store();shop()});
-tap($('sets'),e=>{const b=e.target.closest('button');if(!b)return;if(b.id=='wipe'){if(wipe){save.lv=1;save.stars=[];save.dlv=1;save.dstars=[];save.own={};save.sel={div:'blu',orda:'classica',scia:'classica',pet:'nessuno'};Object.assign(LOOK,save.sel);save.coins=0;save.best=0;for(const k in save.up)save.up[k]=0;wipe=0;store();home()}else{wipe=1;opts()}return}save[b.dataset.s]=!save[b.dataset.s];store();opts()});
+tap($('sets'),e=>{const b=e.target.closest('button');if(!b)return;if(b.id=='wipe'){if(wipe){save.lv=1;save.stars=[];save.dlv=1;save.dstars=[];save.own={};save.fail={};save.sel={div:'blu',orda:'classica',scia:'classica',pet:'nessuno'};Object.assign(LOOK,save.sel);save.coins=0;save.best=0;for(const k in save.up)save.up[k]=0;wipe=0;store();home()}else{wipe=1;opts()}return}save[b.dataset.s]=!save[b.dataset.s];store();opts()});
 function pause(v){if(!G||G.state!='run')return;paused=v;v?show('hud','pause'):show('hud')}
 tap($('pz'),()=>pause(true));tap($('res'),()=>pause(false));tap($('ret'),()=>start(cur,endless,DEF));tap($('quit'),home);
 $('raid').addEventListener('click',()=>{if(G&&!paused&&G.raid())buzz(30)});$('ice').addEventListener('click',()=>{if(G&&!paused&&G.freeze())buzz(20)});
