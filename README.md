@@ -1,6 +1,6 @@
 # Orda Zero
 
-Sparatutto di sopravvivenza agli zombi per telefono: 60 livelli in 6 mondi e modalità infinita. Senza pubblicità, giocabile offline.
+Sparatutto di sopravvivenza agli zombi per telefono: 60 livelli di avanzata, 30 di difesa in 6 mondi e modalità infinita, con potenziamenti e aspetti da sbloccare. Senza pubblicità, giocabile offline.
 
 ## Installazione su iPhone
 
