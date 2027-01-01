@@ -1,6 +1,6 @@
 # Passatempi
 
-Cinque giochi idle in 3D a fumetto in una sola app, senza pubblicità e giocabile offline: Miniera, Razzo, Macelleria, Pesca e Orda Zero. Progressi infiniti, guadagni anche a gioco chiuso e stelle in comune.
+Sei giochi in 3D a fumetto in una sola app, senza pubblicità e giocabile offline: Miniera, Razzo, Macelleria, Pesca, Assedio e Orda Zero. Progressi infiniti, guadagni anche a gioco chiuso e stelle in comune.
 
 ## Installazione su iPhone
 
